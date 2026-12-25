@@ -53,7 +53,7 @@ public final class GeoModel {
         return m;
     }
     public Obj get(int id) { for(Obj o:objects) if(o.id==id) return o; return null; }
-    public Obj add(Obj o) { o.id=nextId++; objects.add(o); return o; }
+    public Obj add(Obj o) { if(nextId<=0||nextId==Integer.MAX_VALUE)throw new IllegalStateException("図形IDの上限に達しました"); o.id=nextId++; objects.add(o); return o; }
     public Obj point(double x,double y) { Obj o=new Obj(Kind.POINT);o.x=x;o.y=y;o.label=pointName(pointCounter++);return add(o); }
     public Obj midpoint(int a,int b) { Obj o=new Obj(Kind.POINT);o.mode="mid";o.a=a;o.b=b;o.label=pointName(pointCounter++);o.color=0xC65C2C;return add(o); }
     /** A derived point rotated about an existing center by the given signed degrees. */
@@ -313,6 +313,7 @@ public final class GeoModel {
         Document d=f.newDocumentBuilder().parse(file);Element root=d.getDocumentElement();
         if(!root.getTagName().equals("GeoSketch")||!root.getAttribute("version").equals("1")) throw new IOException("対応していないファイル形式です");
         GeoModel m=new GeoModel();m.centerX=dbl(root,"centerX",0);m.centerY=dbl(root,"centerY",0);m.scale=dbl(root,"scale",60);
+        if(!Double.isFinite(m.centerX)||!Double.isFinite(m.centerY))throw new IOException("不正な表示位置");
         if(!Double.isFinite(m.scale)||m.scale<1||m.scale>1e7)throw new IOException("不正な表示倍率");
         m.showGrid=bool(root,"showGrid",true);m.showAxes=bool(root,"showAxes",true);m.showAxisNumbers=bool(root,"showAxisNumbers",true);m.snapGrid=bool(root,"snapGrid",false);
         if(bool(root,"hasCrop",false))try{m.setCrop(dbl(root,"cropMinX",0),dbl(root,"cropMinY",0),dbl(root,"cropMaxX",0),dbl(root,"cropMaxY",0));}
@@ -321,7 +322,7 @@ public final class GeoModel {
         HashSet<Integer> ids=new HashSet<>();int maxId=0;
         for(int i=0;i<nodes.getLength();i++){
             Element e=(Element)nodes.item(i);Obj o=new Obj(Kind.valueOf(e.getAttribute("kind")));
-            o.id=num(e,"id",-1);if(o.id<=0||!ids.add(o.id))throw new IOException("不正な図形ID");maxId=Math.max(maxId,o.id);
+            o.id=num(e,"id",-1);if(o.id<=0||o.id==Integer.MAX_VALUE||!ids.add(o.id))throw new IOException("不正な図形ID");maxId=Math.max(maxId,o.id);
             o.label=e.getAttribute("label");o.mode=e.getAttribute("mode");o.expression=e.getAttribute("expression");o.color=num(e,"color",0x276DB4);
             o.visible=bool(e,"visible",true);o.showLabel=bool(e,"showLabel",true);o.filled=bool(e,"filled",false);
             o.strokeWidth=dbl(e,"strokeWidth",2);if(!Double.isFinite(o.strokeWidth)||o.strokeWidth<.5||o.strokeWidth>16)throw new IOException("線の太さが不正です");
@@ -333,7 +334,7 @@ public final class GeoModel {
             String pts=e.getAttribute("points");if(!pts.isEmpty())o.points=Arrays.stream(pts.split(",")).mapToInt(Integer::parseInt).toArray();
             m.objects.add(o);
         }
-        m.nextId=Math.max(maxId+1,num(root,"nextId",1));m.pointCounter=num(root,"pointCounter",(int)m.objects.stream().filter(o->o.kind==Kind.POINT).count());
+        m.nextId=Math.max(maxId+1,num(root,"nextId",1));if(m.nextId==Integer.MAX_VALUE)throw new IOException("不正な次の図形ID");m.pointCounter=num(root,"pointCounter",(int)m.objects.stream().filter(o->o.kind==Kind.POINT).count());
         m.curveCounter=num(root,"curveCounter",(int)m.objects.stream().filter(o->o.kind==Kind.FUNCTION).count());
         return m;
     }

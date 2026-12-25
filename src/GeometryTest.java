@@ -1,6 +1,8 @@
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.*;
 import javax.imageio.ImageIO;
 
@@ -54,7 +56,26 @@ public final class GeometryTest {
         boolean threw=false;try{action.run();}catch(IllegalArgumentException expected){threw=true;}
         yes(threw,name);
     }
+    private static void invalidProjectTest() throws Exception {
+        String[] invalid = {
+            "<GeoSketch version=\"1\" centerX=\"NaN\"/>",
+            "<GeoSketch version=\"1\" centerY=\"Infinity\"/>",
+            "<GeoSketch version=\"1\" nextId=\"2147483647\"/>",
+            "<GeoSketch version=\"1\"><object kind=\"POINT\" id=\"2147483647\"/></GeoSketch>"
+        };
+        File temp = File.createTempFile("invalid-geometry-", ".gsk");
+        try {
+            for(String xml : invalid) {
+                Files.writeString(temp.toPath(), xml);
+                boolean rejected=false;
+                try { GeoModel.load(temp); }
+                catch(IOException expected) { rejected=true; }
+                yes(rejected, "invalid project rejected");
+            }
+        } finally { temp.delete(); }
+    }
     public static void run(File output)throws Exception{
+        invalidProjectTest();
         for(int n:new int[]{3,4,5,6,12,60}){
             polygonTest(n,false);polygonTest(n,true);
         }
